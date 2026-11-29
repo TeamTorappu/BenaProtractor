@@ -179,32 +179,52 @@ def AOEDamage(node,blackboard):
     # 未解析参数：_createEffect、_hitEffectKey、_hitEffectUseSourceFaceTo
     source_name = enum_dictionary("target",node["_sourceType"])
     target_name = enum_dictionary("target",node["_targetType"])
-    damage_name = analyze_damage(node,"预计算") # 直接把整个node传参进去
-    damage_key = node['_damageKey'] if node['_damageKey'] != "" else "value"
-    damage = f" [{damage_key}] 点" if node["_useDamageFromBB"] else f" {source_name}攻击力 "
-    if node["_damageScale"] != None and node["_damageScale"] != "":
-        damage = damage + f" × [{node['_damageScale']}] 点"
+    damage_name = "伤害"
+    damage = f" {source_name}攻击力 "
+    if node["_useDamageFromBB"]:
+        damage_name = analyze_damage(node,"预计算") # 直接把整个node传参进去
+        damage_key = node['_damageKey'] if node['_damageKey'] != "" else "value"
+        if damage_key in blackboard:
+            if node["_damageScale"] != None and node["_damageScale"] != "":
+                damage = f"{float(blackboard['damage_key']) * float(node['_damageScale'])}] 点"
+            else:
+                damage = f" {blackboard['damage_key']} 点"
+        else:
+            damage = f" [{damage_key}] "
+            if node["_damageScale"] != None and node["_damageScale"] != "":
+                damage = damage + f" × [{node['_damageScale']}] 点"
+    else:
+        damage_name = analyze_damage(node) # 直接把整个node传参进去
+        if node["_damageScale"] != None and node["_damageScale"] != "":
+            damage = damage + f" × [{node['_damageScale']}] 点"
     features = []
-    buffs = []
     selector = ""
+    select_num = ""
+    # 处理选择几个目标
+    if node["_maxTargetCountKey"] != None and node["_maxTargetCountKey"] != "":
+        if node["_maxTargetCountKey"] in blackboard:
+            select_num = f"{int(blackboard[node['_maxTargetCountKey']])}名"
+        else:
+            select_num = f" [{node['_maxTargetCountKey']}] 名"
+
     # 处理“用什么选择目标”
     if node["_useRadius"]:
         target_options = analyze_target_options(node["_targetOptions"])
-        selector = f"对位于{target_name}半径{node['_radius']}内的{target_options['main']}"
+        selector = f"对位于{target_name}半径{node['_radius']}内的{select_num}{target_options['main']}"
         if "description" in target_options:
             features.append(target_options["description"])
         features.append("中点判定")
     elif node["_useAbilitySelector"]:
         if node["_abilityName"] != None:
-            selector = f"使用来源的{node['_abilityName']}选择器，对选中的目标"
+            selector = f"使用来源的{node['_abilityName']}选择器，对选中的{select_num}目标"
         else:
-            selector = f"使用来源的默认选择器，对选中的目标"
+            selector = f"使用来源的默认选择器，对选中的{select_num}目标"
     else: # 使用网格范围
         target_options = analyze_target_options(node["_targetOptions"])
         range_id = "[range_id]"
         if node["_rangeId"] != None:
             range_id += f"（默认{node['_rangeId']}）"
-        selector = f"对位于{target_name}周边{range_id}范围的{target_options['main']}"
+        selector = f"对位于{target_name}周边{range_id}范围的{select_num}{target_options['main']}"
         if "description" in target_options:
             features.append(target_options["description"])
         features.append("格子判定")
@@ -212,8 +232,8 @@ def AOEDamage(node,blackboard):
         "main" : selector + "分别造成" + damage + damage_name
     }
     # 额外特性
-    if node["_maxTargetCountKey"]:
-        features.append(f"最大目标数取自[{node['_maxTargetCountKey']}]")
+    #if node["_maxTargetCountKey"]:
+    #    features.append(f"最大目标数取自[{node['_maxTargetCountKey']}]")
     if node["_excludeTarget"]:
         features.append(f"排除{target_name}")
     if node["_checkTargetAlive"]:
